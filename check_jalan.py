@@ -8,6 +8,12 @@ COUPON_IDS = ["COU4790886", "COU3355637", "COU6634980"]
 TELEGRAM_BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 TELEGRAM_CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
 
+USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/131.0.0.0 Safari/537.36"
+)
+
 def notify(message: str):
     api_url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
     payload = {
@@ -28,9 +34,21 @@ def notify(message: str):
 def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        page = browser.new_page(locale="ja-JP")
-        page.goto(URL, wait_until="networkidle", timeout=60000)
-        page.wait_for_timeout(3000)
+        context = browser.new_context(
+            locale="ja-JP",
+            timezone_id="Asia/Tokyo",
+            user_agent=USER_AGENT,
+        )
+        page = context.new_page()
+        page.set_default_timeout(60000)
+
+        page.goto(URL, wait_until="domcontentloaded")
+        page.wait_for_timeout(8000)
+
+        body_text = page.locator("body").inner_text()
+        if not body_text.strip():
+            browser.close()
+            raise RuntimeError("Page body is empty (possible block or slow load)")
 
         available = []
         for cid in COUPON_IDS:
